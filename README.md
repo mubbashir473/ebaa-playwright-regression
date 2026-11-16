@@ -58,3 +58,30 @@ All URLs beginning with `/documents/`, `/videos/`, and `/video/` (including docu
 ## Excluded sections
 
 The crawler ignores `/documents/`, `/videos/`, `/video/` and their child pages. Links to these URLs are not checked. Download file extensions are also excluded. Other site areas remain in scope.
+
+## Version 1.1 – functional regression additions
+
+Install from the extracted project folder:
+
+```bash
+npm install
+npx playwright install chromium webkit
+```
+
+Run the **safe** (non-submitting) full suite:
+
+```bash
+npm run test:safe
+npm run report
+```
+
+Run just the new interactive checks (navigation, search, form validity,
+visible images, calculator control inventory):
+
+```bash
+npm run test:functional
+```
+
+**Scope and limitations:** `/documents/`, `/videos/`, `/video/` and downloadable files are excluded from the crawler. The new tests do not submit live forms or bypass CAPTCHA. The calculator checks are control inventories, *not* calculations verified against expected values; implement result-specific assertions once approved sample inputs and expected outputs are available. The form-validity tests check browser-native constraints only; they do not prove server processing, email delivery, or CAPTCHA. Some interactive tests may require selector tuning after the first run. No tests were executed against the live site while packaging this update.
+
+**Existing known findings:** two legacy product URLs return 404 and may keep the site-wide crawler red until repaired. The RSS feed no longer triggers a missing HTML title finding. The crawler records source pages for broken links in `test-results/site-audit.json`. A single HTTP 404 may still appear in both page and link issue categories; these are not separate broken URLs.
