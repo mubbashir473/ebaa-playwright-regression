@@ -1,9 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
-const { XMLParser } = (() => { // no XML dependency: XML loc tags handled in discoverSitemap
-  return { XMLParser: null };
-})();
 
 const ROOT = new URL((process.env.BASE_URL || 'https://ebaa.com').replace(/\/$/, '') + '/');
 const MAX_PAGES = Number(process.env.MAX_PAGES || 300);
@@ -18,7 +15,7 @@ const isExcluded = url => {
 };
 const trimHash = u => { const x = new URL(u); x.hash = ''; return x.toString(); };
 const local = u => new URL(u).origin === ROOT.origin;
-const issue = (type, url, detail) => ({ type, url, detail });
+const issue = (type, url, detail, sourcePages = []) => ({ type, url, detail, ...(sourcePages.length ? { sourcePages } : {}) });
 
 async function discoverSitemap(request, add) {
   const candidates = new Set([new URL('/wp-sitemap.xml', ROOT).toString(), new URL('/sitemap_index.xml', ROOT).toString(), new URL('/sitemap.xml', ROOT).toString()]);
@@ -53,7 +50,7 @@ test('Site-wide crawl: pages, links, images, JavaScript errors', async ({ page, 
   test.setTimeout(15 * 60 * 1000);
   fs.mkdirSync(outDir, { recursive: true });
   const queue = [], queued = new Set(), visited = new Set(), targetLinks = new Set(), issues = [];
-  const pages = [], forms = [];
+  const pages = [], forms = [], sources = new Map();
   const add = input => {
     try {
       const u = trimHash(new URL(input, ROOT).toString());
@@ -86,7 +83,7 @@ test('Site-wide crawl: pages, links, images, JavaScript errors', async ({ page, 
       pages.push({ url, status, title: data.title, h1: data.h1, images: data.images.length, forms: data.forms.length });
       forms.push(...data.forms.map(f => ({ page: url, ...f })));
       if (status >= 400) issues.push(issue('HTTP page', url, `Status ${status}`));
-      if (!data.title) issues.push(issue('Missing page title', url, 'Document title empty'));
+      if (!data.title && !/\/(?:rss|feed)\/?$/i.test(new URL(url).pathname)) issues.push(issue('Missing page title', url, 'Document title empty'));
       for (const img of data.images) {
         // Lazy images are intentionally not loaded until scrolled into view.
         if (!img.lazy && img.complete && img.width === 0) issues.push(issue('Broken visible image', url, img.src));
@@ -96,6 +93,8 @@ test('Site-wide crawl: pages, links, images, JavaScript errors', async ({ page, 
           const l = trimHash(link);
           if (!local(l) || !/^https?:/.test(l) || isExcluded(l)) continue;
           targetLinks.add(l);
+          if (!sources.has(l)) sources.set(l, new Set());
+          sources.get(l).add(url);
           add(l);
         } catch {}
       }
@@ -112,13 +111,13 @@ test('Site-wide crawl: pages, links, images, JavaScript errors', async ({ page, 
       // GET is more reliable than HEAD for many WP/CDN routes.
       const res = await request.get(url, { timeout: 15000, maxRedirects: 5 });
       linkResults.push({ url, status: res.status() });
-      if (res.status() >= 400) issues.push(issue('Broken internal link', url, `HTTP ${res.status()}`));
+      if (res.status() >= 400) issues.push(issue('Broken internal link', url, `HTTP ${res.status()}`, [...(sources.get(url) || [])]));
     } catch (e) {
       linkResults.push({ url, error: e.message.split('\n')[0] });
-      issues.push(issue('Link request failed', url, e.message.split('\n')[0]));
+      issues.push(issue('Link request failed', url, e.message.split('\n')[0], [...(sources.get(url) || [])]));
     }
   }
-  const report = { baseURL: ROOT.toString(), generatedAt: new Date().toISOString(), limits: { MAX_PAGES, MAX_LINKS }, pagesCrawled: pages.length, linksChecked: linkResults.length, queuedButNotCrawled: queue.length, linksNotChecked: Math.max(0, targetLinks.size - MAX_LINKS), pages, links: linkResults, forms, issues };
+  const report = { excludedSections: ['/documents/', '/videos/', '/video/'], baseURL: ROOT.toString(), generatedAt: new Date().toISOString(), limits: { MAX_PAGES, MAX_LINKS }, pagesCrawled: pages.length, linksChecked: linkResults.length, queuedButNotCrawled: queue.length, linksNotChecked: Math.max(0, targetLinks.size - MAX_LINKS), pages, links: linkResults, forms, issues };
   const reportPath = path.join(outDir, 'site-audit.json');
   fs.writeFileSync(reportPath, JSON.stringify(report, null, 2));
   await testInfo.attach('site-audit.json', { path: reportPath, contentType: 'application/json' });

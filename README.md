@@ -1,18 +1,18 @@
 # EBAA Playwright Regression
 
-Current source milestone: **archive-packaging-lock**, package **1.0.0**. This is a sanitized reconstructed archive state integrated with current documentation. MIT LICENSE and historical release tags are retained. Original development dates are not inferred from publication dates.
+Current source milestone: **v1.1.0**, package **1.1.0**. This is a sanitized reconstructed archive state integrated with current documentation. MIT LICENSE and historical release tags are retained. Original development dates are not inferred from publication dates.
 
 The [archive README](ARCHIVE-README.md) records this source milestone's original exported documentation. The [Day 2 staging runbook](docs/archive-exclusions-runbook.md) is retained as version-specific guidance for the v1.0.0 archive; it is not silently applied to later configurations. [Security reporting](SECURITY.md) remains available.
 
 ## Setup (dependency/browser network access)
 
 ```sh
-npm ci
+npm install
 npx playwright install chromium webkit
 cp .env.example .env
 ```
 
-This source includes a lockfile; use npm ci.
+This archive has no committed lockfile; installation cannot reconstruct an exact historical resolved dependency graph.
 
 ## Local-only checks and viewing
 

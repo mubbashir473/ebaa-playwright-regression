@@ -1,13 +1,18 @@
 {
   "name": "ebaa-playwright-regression",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "scripts": {
     "test": "playwright test",
     "test:safe": "playwright test --grep-invert @staging",
     "test:staging": "playwright test",
     "report": "playwright show-report",
-    "codegen": "playwright codegen https://ebaa.com"
+    "codegen": "playwright codegen https://ebaa.com",
+    "test:functional": "playwright test tests/navigation-functional.spec.js tests/search-functional.spec.js tests/forms-validation.spec.js tests/visual-assets-functional.spec.js tests/calculators-functional.spec.js",
+    "test:smoke": "playwright test tests/critical-pages.spec.js tests/navigation-functional.spec.js tests/search-functional.spec.js"
   },
-  "devDependencies": { "@playwright/test": "^1.58.0", "dotenv": "^16.4.5" }
+  "devDependencies": {
+    "@playwright/test": "^1.58.0",
+    "dotenv": "^16.4.5"
+  }
 }
